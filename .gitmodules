@@ -7,3 +7,6 @@
 [submodule "repositories/sandcastle"]
 	path = repositories/sandcastle
 	url = git@github.com:cachemoney/sandcastle.git
+[submodule "repositories/floorplan"]
+	path = repositories/floorplan
+	url = git@github.com:cachemoney/floorplan.git
