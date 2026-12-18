@@ -5,7 +5,7 @@
 **Target repository:** `repositories/sandcastle` (`origin`: `cachemoney/sandcastle`, a fork with issues disabled; upstream: `mattpocock/sandcastle`; base `431582a`, version `0.19.0`)  
 **Working branch:** `cachemoney/main`, seven commits on top of `main`. `main` mirrors upstream.  
 **Source of the changes:** `~/Work/research/misc/repositories/picture-book-studio` (pbs) at `698d62b`, file `.sandcastle/main.mts` (blob `87e2599`, 659 lines), and `~/Work/research/misc/.sandcastle/submodule-worktrees.py`.  
-**Last checked:** 2026-12-17, against git, the fork's source, the full-suite log and the thread. A claim marked *(recorded)* comes from the thread's account and was not re-run.
+**Last checked:** 2026-12-17, against git, the fork's source, the full-suite logs, one `verify` world and the thread. A claim marked *(recorded)* comes from the thread's account and was not re-run.
 
 ---
 
@@ -158,6 +158,7 @@ The five code commits (`5694f10..24a1620`) touch 44 files, +2442 and −289.
 - **The validation rule** (ADR 0026): the pointer's target exists as a directory, has no `commondir` file of its own, lies under the `modules` directory of a `.git` directory, and holds a `HEAD`. Anything else is refused as before. The full suite corrected the rule mid-series: git names an absorbed submodule's git dir after its _full path_ in the superproject (`.git/modules/repositories/sandcastle`), not directly under `modules`.
 - **Tests:** `tests/absorbedSubmodule.test.ts`, end to end on a real temporary absorbed submodule through the public API: the fixture, worktrees of its own registered under its git dir, reuse of a worktree, the git dir at a nested path, refusals, protected mounts, merge-to-head and the head strategy *(the case list of seven is recorded)*. One legacy unit test in `src/resolveGitVolumeMounts.test.ts` fed a worktree admin dir with no `commondir`, which git never produces; its fixture was made a faithful worktree rather than loosening the reader.
 - **Docs and changeset:** an aside in `docs/guide/where-commits-land.md`; `.changeset/absorbed-submodule-is-a-host-repo.md` (patch).
+- **What Sandcastle writes into an absorbed submodule's git dir.** The same as into any common dir, each file created if missing so it can be mounted read-only (`src/protectGitMounts.ts`): a `commondir` holding `./`, an empty `config.worktree`, and the `hooks` and `info` dirs. A `commondir` that names the git dir itself still reads as an absorbed submodule (`src/gitLayout.ts`), so later runs are not refused.
 - **Not covered:** the Windows git overlay (`src/mountUtils.ts`).
 
 ### 5.2 Series 2: Standalone `opencode run` on OpenCode v2 (`410ed85`)
@@ -223,11 +224,21 @@ The worktree run's 7 failures in `scripts/docs-examples.test.ts` do not appear i
 
 ### 6.2 What Has Not Been Run
 
-- **The `verify` skill.** No world has run for OpenCode × bwrap, or for a run in an absorbed submodule. The fork's `verify` runs a real agent on its cheapest model and accepts no stand-in. For OpenCode it needs `OPENCODE_API_KEY`; its cheapest model is `opencode/big-pickle` on OpenCode Zen. `repositories/sandcastle/.sandcastle/.env` does not exist, and `.sandcastle/.env.example` declares `ANTHROPIC_API_KEY` and `GH_TOKEN` only. `.sandcastle/setup-verify-keys.sh` is the wizard that writes the file.
+- **Everything that needs a working OpenCode credential** (§6.3): `run()` with `opencode()` in `bwrap()`, which is the proof of series 2; `run()` and `createWorktree()` in an absorbed submodule; the new template's preflight and loop; the config passthrough. OpenCode rejects the key in `repositories/sandcastle/.sandcastle/.env` today. `.sandcastle/setup-verify-keys.sh` is the wizard that writes the file.
 - **The whole suite under a Node version CI runs.** Under Node 22 only the two files above were run.
 - **A live run of the new template** against a real repo and the GitHub issue tracker.
 
-Until the first of these runs, the OpenCode × bwrap claims are covered by unit tests with a fake CLI and are UNVERIFIED end to end.
+Until the first of these runs, series 2 is covered by unit tests with a fake CLI and is UNVERIFIED end to end.
+
+### 6.3 The `verify` World of 2026-12-17
+
+World `20261218-034210-fa12`, built from `24a1620`. Ledger: `CLEAN`. Evidence kept in `/tmp/sandcastle-verify/20261218-034210-fa12` (`LEDGER-1.md`, `logs/`, `observed.jsonl`). `doctor` found bwrap and podman ready, and `docker info` failing on this machine.
+
+| Claim | Entry point | Verdict | Evidence |
+|---|---|---|---|
+| Series 1: an absorbed submodule is a host repo | `createSandbox()` with `bwrap()`, from a script in a checkout whose `.git` points at `<superproject>/.git/modules/world` | **VERIFIED**, no agent | The worktree is registered under that git dir. Inside the sandbox `git rev-parse` names the admin dir as git dir and the module git dir as common dir. The module git dir's `config` and `hooks/`, and the worktree's `.git` pointer, are read-only (`Read-only file system`); the worktree and `objects/` are writable. `<superproject>/.git` shows only `modules`: its `HEAD` and `config` are absent, by relative path too, and no file of the superproject's own changed. A clean worktree is removed on `close()`, a dirty one is kept, and the branch remains. |
+| Series 4: `init` scaffolds the new template | `sandcastle init --template parallel-planner-with-review-opencode --agent opencode --model opencode/big-pickle --sandbox bwrap --issue-tracker github-issues --create-label false --build-image false --install-template-deps false` | **VERIFIED** | Exit 0. `.sandcastle/main.ts` has four roles on the model and no `{{MODEL}}` left; `.env.example` has the `GH_REPO` entry. `--agent codex` and `--sandbox docker` each exit 1, naming what the template takes. |
+| Series 2: standalone `opencode run` on v2 | `run()` with `opencode("opencode/big-pickle")` and `bwrap()`, head strategy | **UNVERIFIABLE**, credential | `opencode exited with code 1: Reconnect OpenCode Console to continue.` The same call fails the same way without Sandcastle, with and without `--standalone`, on an isolated home. The sandbox side held: `[verify] observed bwrap:3341018 (host toolchain, opencode): env ok`, and the ledger's env section shows only the declared `OPENCODE_API_KEY` reached the sandbox. |
 
 ---
 
@@ -241,8 +252,8 @@ Until the first of these runs, the OpenCode × bwrap claims are covered by unit 
 
 1. Done 2026-12-17: `npm run typecheck`, `npm run lint` and `npm test` in the main checkout (§6.1).
 2. Done 2026-12-17: every failure of that run is traced to this machine's Node version, its `/usr/bin/claude`, or load (§6.1). None is the fork's.
-3. Open: declare `OPENCODE_API_KEY` through `.sandcastle/setup-verify-keys.sh`, then run the `verify` skill for OpenCode × bwrap and for a run in an absorbed submodule. Docker, Podman and bwrap are all on this machine *(recorded)*.
-4. Open: report each claim VERIFIED or UNVERIFIABLE, as the plan requires.
+3. Done as far as the credential allows, 2026-12-17: one world, three claims, verdicts in §6.3.
+4. Open: the claims that need a working OpenCode credential (§6.2). Reconnect the OpenCode Console, or provide a key OpenCode accepts, then make a new world for them.
 
 ### 7.3 Series 7: Restore pbs's `main.mts`
 
@@ -280,7 +291,12 @@ It needs its own ADR (ADR 0026 names it as its own decision), a glossary term if
 
 - Remove the verification worktree `.tmp/sandcastle-backport/wt-series1` (`git -C repositories/sandcastle worktree remove .tmp/sandcastle-backport/wt-series1` run from the workspace root, after checking it is still clean). It is detached at `24a1620` and shares `node_modules` with the main checkout through a symlink.
 - `.tmp/sandcastle-backport/` also holds `findings.md`, the extracted `pbs-main.fullest.mts`, and three diffs; keep them until series 7 is settled.
-- `/tmp/opencode/sandcastle-full-test-*.log` are the four full-suite logs; the `sc-*.log` files beside them are the single-file runs of 2026-12-17.
+- `/tmp/opencode/sandcastle-full-test-*.log` are the four full-suite logs; the `sc-*.log` files beside them are the single-file runs and the verify runs of 2026-12-17.
+
+### 7.6 Follow-Ups in the Fork
+
+- **The verify skill's feature map does not know the new template.** `.agents/skills/verify/features/init.md` lists the `--template` and `--sandbox` values without `parallel-planner-with-review-opencode`, `bwrap` and `seatbelt`. Add them on `cachemoney/main`.
+- **The key file now exists.** `repositories/sandcastle/.sandcastle/.env` holds `OPENCODE_API_KEY` (git-ignored, mode 600), which OpenCode rejects at the time of writing.
 
 ---
 
@@ -300,4 +316,4 @@ It needs its own ADR (ADR 0026 names it as its own decision), a glossary term if
 - **Decisions:** ADRs 0025–0028 in `repositories/sandcastle/docs/adr/`, the terms in `repositories/sandcastle/GLOSSARY.md`, and §4.2 here.
 - **Research:** `.tmp/sandcastle-backport/findings.md` (git-ignored), the thread linked above, and upstream's own `docs/agents/*.md`.
 - **Commands, from `repositories/sandcastle`:** `npm run typecheck`, `npm run lint`, `npm test` (about five and a half minutes for the full suite on this machine), and the `verify` skill in `.agents/skills/verify`.
-- **Next:** §7.2, steps 3 and 4. Series 7 waits on a decision; series 8 can start after §7.2.
+- **Next:** §7.2, step 4, once a working OpenCode credential exists. Series 7 waits on a decision; series 8 can start now.
