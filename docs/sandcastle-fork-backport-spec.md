@@ -1,11 +1,11 @@
 # Sandcastle Fork Backport Specification
 
-**Status:** In progress. Series 1–5, 8, and 9 plus the `0.21.0-cachemoney.0` prerelease bump are on `origin/cachemoney/main` (`799447f`, pushed 2026-12-18); series 6's macOS checks (`--project e2e --project tooling` + `seatbelt()` `verify` world `20261218-193227-8c50` `CLEAN`) and `scripts/publish-fork.ts --dry-run` are done, leaving only `npm login` + final publish (plus optional Linux `bwrap`/live-OpenCode `verify`); series 7 (§7.3) and the root-workspace ADR 0004 decision (§7.7) remain open.  
+**Status:** Complete for fork distribution & upstream sync. Series 1–5, 8, and 9 plus the GitHub distribution, upstream sync, and `Fork CI` workflow (`f551b16..6409b14`) are on `origin/cachemoney/main` (`6409b14`, pushed 2026-12-18). `Fork CI` run `50383365211` passed Linux (Node 22 + Node 24, real `bwrap`, `bwrapContainer`, `coverage:floor` 83.36%) and auto-updated `origin/cachemoney/dist` (`085e0ff`); release tag `v0.20.0-cachemoney.1` is pushed and live-verified via `npm install github:cachemoney/sandcastle#v0.20.0-cachemoney.1`. Series 7 (§7.3) and the root-workspace ADR 0004 decision (§7.7) remain open.  
 **Compiled from:** the T3 Code thread [Backport sandcastle changes to fork](t3-thread://v2/ede5e993-a593-48fd-9427-47a1632c4199/8af851cf-b45d-4b9d-9ad1-039571533606): four grilling rounds and the implementation of series 1–4 on 2026-12-16. The run stopped on a usage limit at 2026-12-17 05:46 UTC, minutes after the fourth series was committed.  
-**Target repository:** `repositories/sandcastle` (`origin`: `cachemoney/sandcastle`, a fork with issues disabled; upstream: `mattpocock/sandcastle`; base `2581ce9`, version `0.21.0-cachemoney.0` over upstream `0.20.0`)  
-**Working branch:** `cachemoney/main`, fourteen commits on top of `main` (`905237e..799447f`). `main` mirrors upstream.  
+**Target repository:** `repositories/sandcastle` (`origin`: `cachemoney/sandcastle`, a fork with issues disabled; upstream: `mattpocock/sandcastle`; base `2581ce9`, upstream `0.20.0`, latest fork tag `v0.20.0-cachemoney.1`)  
+**Working branch:** `cachemoney/main`, seventeen commits on top of `main` (`905237e..6409b14`). `main` mirrors upstream.  
 **Source of the changes:** `~/Work/research/misc/repositories/picture-book-studio` (pbs) at `698d62b`, file `.sandcastle/main.mts` (blob `87e2599`, 659 lines), and `~/Work/research/misc/.sandcastle/submodule-worktrees.py`.  
-**Last checked:** 2026-12-18 (on `799447f`), against git, the fork's source, static/doc checks, macOS `--project e2e --project tooling` and full `npm test` (Node v22.23.2), `seatbelt()` `verify` world `20261218-193227-8c50`, and `scripts/publish-fork.ts --dry-run`, plus the prior pre-rebase Linux runs and `verify` worlds. A claim marked *(recorded)* comes from the thread's account and was not re-run.
+**Last checked:** 2026-12-18 (on `6409b14` / `v0.20.0-cachemoney.1`), against git, `Fork CI` run `50383365211` (Ubuntu Linux Node 22 + Node 24 with real `bwrap` and `update-dist`), local macOS `npx tsx scripts/sync-upstream.ts --check-only` (`1727 passed, 143 skipped, 0 failed`), live `npm install github:cachemoney/sandcastle#v0.20.0-cachemoney.1`, and `seatbelt()` `verify` world `20261218-193227-8c50` (`79f155d`), plus the prior pre-rebase Linux runs and `verify` worlds. A claim marked *(recorded)* comes from the thread's account and was not re-run.
 
 ---
 
@@ -41,7 +41,7 @@ Every series preserves these, from [ADR 0025](../repositories/sandcastle/docs/ad
 
 ### 1.3 Long-Lived Fork Strategy
 
-The fork is not an attempt to merge upstream. It is synced by rebase, and releases are published from `cachemoney/main` under the fork's own name, `@cachemoney/sandcastle`. The source keeps upstream's package name, `@ai-hero/sandcastle`, and a host repo installs a fork release under that name with an npm alias (`"@ai-hero/sandcastle": "npm:@cachemoney/sandcastle@<version>"`), so no import changes. Versions are prereleases of the next semver version changesets computes above the upstream version they are based on (patch or minor, depending on accumulated changesets — e.g. `0.21.0-cachemoney.0` above `0.20.0` given the minor changesets on `cachemoney/main`), made with changesets' prerelease mode. See [ADR 0027](../repositories/sandcastle/docs/adr/0027-fork-publishes-under-its-own-name.md).
+The fork is not an attempt to merge upstream. It is synced by rebase via `scripts/sync-upstream.ts` and distributed directly from GitHub (no public npm registry publishing). The source on `cachemoney/main` keeps upstream's package name (`@ai-hero/sandcastle`) and leaves `package.json` and `CHANGELOG.md` identical to upstream `main`, eliminating version/changelog rebase conflicts. `scripts/release-fork.ts` builds `dist/` with a fork version derived from upstream's `package.json#version` (`<upstreamVersion>-cachemoney.<n>` for tagged releases, `<upstreamVersion>-cachemoney.dev.<sha>` for rolling builds), stages the `npm pack` files with a manifest that strips `scripts` and `devDependencies`, and commits them to an orphan `cachemoney/dist` branch (plus optional annotated tags such as `v0.20.0-cachemoney.1`). Host repos install directly via `"@ai-hero/sandcastle": "github:cachemoney/sandcastle#v0.20.0-cachemoney.1"` (pinned) or `"github:cachemoney/sandcastle#cachemoney/dist"` (rolling). `.github/workflows/fork-ci.yml` verifies Linux (`bwrap`) and updates `cachemoney/dist` on green pushes to `cachemoney/main`. See [ADR 0027](../repositories/sandcastle/docs/adr/0027-fork-distributes-from-github.md).
 
 ---
 
@@ -96,9 +96,9 @@ On `cachemoney/main`, commits `48e8369` (ADRs 0025–0028), `5371747` (ADR 0029)
 
 | ADR | Decision |
 |---|---|
-| [0025](../repositories/sandcastle/docs/adr/0025-fork-changes-are-a-patch-stack.md) | Fork changes are a patch stack that rebases onto upstream; fork ADRs live in `docs/adr/` from `0025` onward |
+| [0025](../repositories/sandcastle/docs/adr/0025-fork-changes-are-a-patch-stack.md) | Fork changes are a patch stack that rebases onto upstream (`scripts/sync-upstream.ts` + `.github/workflows/fork-ci.yml`); fork ADRs live in `docs/adr/` from `0025` onward |
 | [0026](../repositories/sandcastle/docs/adr/0026-absorbed-submodule-is-a-host-repo.md) | An absorbed submodule is a host repo: one shared `.git` reader with a structural validation rule |
-| [0027](../repositories/sandcastle/docs/adr/0027-fork-publishes-under-its-own-name.md) | The fork publishes under its own name and is installed under upstream's, as a prerelease of the next changesets semver bump |
+| [0027](../repositories/sandcastle/docs/adr/0027-fork-distributes-from-github.md) | The fork distributes pre-built artifacts from GitHub (`cachemoney/dist` orphan branch + `v<upstreamVersion>-cachemoney.<n>` tags) with `package.json`/`CHANGELOG.md` untouched on `cachemoney/main` |
 | [0028](../repositories/sandcastle/docs/adr/0028-opencode-run-standalone-on-v2.md) | `opencode run` runs standalone on OpenCode v2, and the version probe is cached per sandbox (revises ADR 0022) |
 | [0029](../repositories/sandcastle/docs/adr/0029-a-worktree-gets-its-own-checkout-of-every-submodule.md) | A worktree gets its own checkout of every submodule (including `docker()`/`podman()` worktree-record rewrites via `79f155d`) |
 
@@ -136,7 +136,7 @@ The stack on `cachemoney/main`, bottom to top (rebased onto `2581ce9`):
 48e8369  docs: record the fork's decisions as ADRs 0025-0028
 bc08312  fix: an absorbed submodule is a host repo                               (series 1)
 6303514  fix: opencode run is standalone on OpenCode v2                         (series 2)
-07bf0f4  chore: publish-fork publishes under the fork's own name                (series 5)
+07bf0f4  chore: publish-fork publishes under the fork's own name                (series 5, superseded by f551b16)
 8eaed81  feat: init gives the install hook time, and names the repo for gh      (series 3)
 8512f7e  feat: an init template for OpenCode in a native sandbox                (series 4)
 1c594b9  docs: define pinned commit and submodule worktree in the glossary
@@ -145,19 +145,22 @@ b118a26  feat: a worktree gets its own checkout of every submodule              
 06e75f7  docs: the verify skill's feature map knows the fork's template and sandboxes
 15be62a  docs: align fork ADRs 0025, 0027, 0029 with upstream 0.20.0 rebase
 79f155d  fix: rewrite submodule worktree gitdir records in non-native bind-mount sandboxes (series 9)
-799447f  chore: version 0.21.0-cachemoney.0 prerelease
+f551b16  chore: distribute fork via cachemoney/dist branch and GitHub tags
+2a7e14f  chore: add upstream sync script and fork CI workflow
+52aa65f  fix: provide fallback git author in release-fork commit-tree
+6409b14  fix: run update-dist after linux CI without blocking on macos queue
 ```
 
-The five code commits (`48e8369..8512f7e`) touch 44 files, +2456 and −290. Series 8's four (`8512f7e..06e75f7`) touch 22 files, +2019 and −46 (`25 files, +2023 and −49` through `15be62a`). Series 9 (`79f155d`) touches 7 files, +451 and −38; `799447f` updates `.changeset/pre.json`, `package.json`, and `CHANGELOG.md` (+47, −1).
+The five code commits (`48e8369..8512f7e`) touch 44 files, +2456 and −290. Series 8's four (`8512f7e..06e75f7`) touch 22 files, +2019 and −46 (`25 files, +2023 and −49` through `15be62a`). Series 9 (`79f155d`) touches 7 files, +451 and −38. GitHub distribution and sync automation (`f551b16..6409b14`) replaces `scripts/publish-fork.ts` (and drops the temporary `0.21.0-cachemoney.0` prerelease commit `799447f`) with `scripts/release-fork*.ts`, `scripts/sync-upstream*.ts`, `.github/workflows/fork-ci.yml`, and updated ADRs 0025/0027.
 
 | Series | Scope | Commit | Status |
 |---|---|---|---|
 | 1 | Absorbed submodules | `bc08312` | Pushed |
 | 2 | Standalone `opencode run` on v2 | `6303514` | Pushed |
-| 5 | `scripts/publish-fork.ts` | `07bf0f4` | Pushed |
+| 5 | GitHub distribution (`release-fork.ts`, `cachemoney/dist`, `sync-upstream.ts`, `fork-ci.yml`) | `f551b16..6409b14` | Pushed + `v0.20.0-cachemoney.1` released |
 | 3 | Generic fixes in the stock template and `init` | `8eaed81` | Pushed |
 | 4 | New template `parallel-planner-with-review-opencode` | `8512f7e` | Pushed |
-| 6 | Checks | — | Pre-rebase Linux done; post-rebase macOS `e2e`+`tooling` & `seatbelt()` `verify` done (§6) |
+| 6 | Checks | — | `Fork CI` Linux Node 22/24 + `update-dist` + macOS `e2e`/`tooling` + `seatbelt()` `verify` + live GitHub install done (§6) |
 | 7 | Restore pbs's `main.mts` | — | Not started (§7.3) |
 | 8 | Submodules in worktrees | `b118a26` | Pushed (§5.6) |
 | 9 | Submodule worktree records in non-native bind-mount sandboxes | `79f155d` | Pushed (§5.8) |
@@ -179,13 +182,13 @@ The five code commits (`48e8369..8512f7e`) touch 44 files, +2456 and −290. Ser
 - **Tests:** `tests/opencodeRunStandalone.test.ts`: runs standalone on v2; leaves v1's command as it was; reads the version once per sandbox however many iterations run; keeps `extraArgs` after the flag; shares that one reading with session capture; gets the flag through `run()` too. `tests/printPromptStdin.test.ts` excludes the version probe from its count of agent commands.
 - **Docs and changeset:** the `opencode()` entry and the interface blocks in `docs/guide/agent-provider-api.md`; `api-report/index.api.md` regenerated; `.changeset/opencode-run-standalone-on-v2.md` (patch).
 
-### 5.3 Series 5: `scripts/publish-fork.ts` (`07bf0f4`)
+### 5.3 Series 5: GitHub Distribution (`release-fork.ts`), `sync-upstream.ts`, and `Fork CI` (`f551b16..6409b14`)
 
-- Typed TypeScript run through tsx, in the house style, and listed in `scripts/tsconfig.json`.
-- Builds, stages what `npm pack` would put in the package, publishes the staging directory without running lifecycle scripts (the `prepare` script is husky, not a build), and rewrites two fields in the staged `package.json`: `name` to `@cachemoney/sandcastle` and `repository` to the fork's own repo. Nothing in the checkout changes.
-- Flags: `--dry-run` (everything but the publish) and `--skip-build`. A version without the `-cachemoney.` prerelease tag is refused, as it would be a fork release under a version number upstream may use. It is run from `cachemoney/main`.
-- [ADR 0027](../repositories/sandcastle/docs/adr/0027-fork-publishes-under-its-own-name.md) was updated to say both. A dry-run rehearsal was clean *(recorded)*.
-- No release has been published. The plan named this file `publish-fork.mjs`; it is `.ts`.
+- Replaces `scripts/publish-fork.ts` (and drops npm-prerelease commit `799447f`) so `package.json` and `CHANGELOG.md` stay identical to upstream `main`.
+- `scripts/release-fork.ts` (+ `-core.ts`, `-git.ts`, `-smoke.ts`, `.test.ts`) injects the fork version via `tsup --define.__SANDCASTLE_VERSION__`, stages the `npm pack` files with `scripts` and `devDependencies` stripped from `package.json` (keeping `"name": "@ai-hero/sandcastle"` and updating `repository.url`), commits them via git plumbing onto the orphan `cachemoney/dist` branch, optionally creates/pushes `v<upstreamVersion>-cachemoney.<n>`, and runs an isolated `npm install git+file://` + import + CLI `--version` smoke test.
+- `scripts/sync-upstream.ts` (+ `-core.ts`, `.test.ts`) fast-forwards `main` to `upstream/main`, rebases `cachemoney/main`, displays `git range-diff`, and runs the local verification gate (`--check-only` runs the verification gate only).
+- `.github/workflows/fork-ci.yml` verifies Linux (Node 22 + Node 24, real `bwrap`, `coverage:floor`) and macOS (`macos` runs in parallel), auto-updating `cachemoney/dist` when `linux` passes. Upstream bot/release workflows (`release.yml`, `lint-shrink.yml`, `agent-*.yml`, `macos-live.yml`) are disabled in GitHub Actions settings.
+- Updated [ADR 0027](../repositories/sandcastle/docs/adr/0027-fork-distributes-from-github.md) and [ADR 0025](../repositories/sandcastle/docs/adr/0025-fork-changes-are-a-patch-stack.md); released `v0.20.0-cachemoney.1` (`085e0ff`).
 
 ### 5.4 Series 3: Generic Fixes in the Stock Template and `init` (`8eaed81`)
 
@@ -234,12 +237,12 @@ Rebasing `cachemoney/main` onto `2581ce9` pulled in eight upstream commits (`6d1
 - **`2581ce9` (worktree in-use lock in `.sandcastle/locks/`):** Cleanly composes with Series 8's close and error-handling paths (`createSandbox`, `createWorktree`, `WorktreeManager`); verified together in `tests/worktree-in-use.test.ts` and `tests/submoduleWorktrees.test.ts`.
 - **`e8c75ba` (`src/worktreeRecordsInSandbox.ts` for non-native bind-mount sandbox providers):** Rewrites `gitdir` mounts inside `docker()`/`podman()` sandboxes so `git worktree prune` sees sandbox paths rather than host paths. Series 1 (**absorbed submodules**) gets this automatically via `gitDirsOf()`, which delegates to `readGitLayout()`. Series 8 (**submodule worktrees**) was extended to match in Series 9 (`79f155d`, §5.8). (**Native sandbox providers** `bwrap()` and `seatbelt()` mount at host paths and are left alone.)
 
-### 5.8 Series 9 (`79f155d`) & `0.21.0-cachemoney.0` Release Prep (`799447f`)
+### 5.8 Series 9 (`79f155d`) & GitHub Distribution (`f551b16..6409b14`)
 
 - **New `src/submoduleWorktreeRecords.ts`** + `worktreeRecordDirsOf()` shared from `src/gitMountsAtStart.ts` and wired into `src/worktreeRecordsInSandbox.ts`: walks `modulesUnder(commonDir)` → `worktreeRecordsOf(gitDir)` for non-native **bind-mount sandbox providers** (`docker()`, `podman()`). A **submodule worktree** inside the sandbox's own **worktree** (excluding `.sandcastle/` worktree subdirs when running under the **head** strategy) has its `gitdir` mount rewritten to `posix.join(workspace.sandboxRepoDir, relativeSubmodulePath, ".git")`; all other **submodule worktree** records receive uniquely namespaced stand-in `.git` files under `/.sandcastle-other-worktrees/.submodules/<relAdmin>/`.
-- **Tests:** `tests/submoduleWorktrees.test.ts` (25 tests, adding cross-submodule basename collision + **head**-strategy stand-in assertions) and `tests/bindMountWorktreeRecords.test.ts` (adding real `bwrapContainer` test for `git -C repos/sub worktree list/repair/prune`; skipped on macOS).
+- **Tests:** `tests/submoduleWorktrees.test.ts` (25 tests, adding cross-submodule basename collision + **head**-strategy stand-in assertions) and `tests/bindMountWorktreeRecords.test.ts` (adding real `bwrapContainer` test for `git -C repos/sub worktree list/repair/prune`; skipped on macOS, passed on Linux in `Fork CI`).
 - **Docs and changeset:** ADR 0029 updated to drop the non-native caveat; `.changeset/submodule-worktree-records-in-container-sandbox.md` (patch).
-- **Prerelease version bump (`799447f`):** `npx changeset pre enter cachemoney && npx changeset version` created `.changeset/pre.json`, bumped `package.json` to `0.21.0-cachemoney.0` (retaining `@ai-hero/sandcastle` in source per ADR 0027), and updated `CHANGELOG.md`. Rehearsed with `npx tsx scripts/publish-fork.ts --dry-run` (121 files staged as `@cachemoney/sandcastle@0.21.0-cachemoney.0`, `Dry run: nothing was published.`).
+- **GitHub distribution (`f551b16..6409b14`, `v0.20.0-cachemoney.1`):** Replaced npm-registry `scripts/publish-fork.ts` and `799447f` with `scripts/release-fork.ts`, `scripts/sync-upstream.ts`, and `.github/workflows/fork-ci.yml` (§5.3), keeping `package.json` at `0.20.0` (`@ai-hero/sandcastle`) on `cachemoney/main` and pushing `cachemoney/dist` (`085e0ff`) + tag `v0.20.0-cachemoney.1`.
 
 ---
 
@@ -247,14 +250,18 @@ Rebasing `cachemoney/main` onto `2581ce9` pulled in eight upstream commits (`6d1
 
 ### 6.1 What Has Been Run
 
-- **Post-rebase static/doc checks on `799447f` (and `79f155d` / `15be62a` / `06e75f7`, macOS, Node v22.23.2, 2026-12-18):** `npm run format:check`, `npm run typecheck`, `npm run lint` (ratchets: 3 typecheck, 45 test, 659 lint — none new), `npm run api:report -- --check`, `scripts/docs-examples.test.ts` (11/11 on `06e75f7` and `15be62a`), `npm run docs:pairs`, and `npm run docs:urls` all pass.
-- **Post-rebase `npx vitest run --project e2e --project tooling` on `79f155d` (macOS, Node v22.23.2, 2026-12-18):** **122 test files passed, 11 skipped (133 total); 1711 tests passed, 143 skipped (1854 total); 0 failed** (67.80 s). Covers all macOS `seatbelt()` tests (`seatbelt.test.ts`, `seatbelt-run.test.ts`, `seatbelt-fsevents.test.ts`), `absorbedSubmodule.test.ts`, `opencodeRunStandalone.test.ts`, `submoduleWorktrees.test.ts` (25/25), `worktree-in-use.test.ts` (11/11), `initPackageManager.test.ts` (54/54), and `scripts/docs-examples.test.ts` (11/11). (`bindMountWorktreeRecords.test.ts` 5/5 skipped on macOS because it requires `bwrap`.)
+- **Post-rebase `Fork CI` on `6409b14` (GitHub Actions `ubuntu-latest` Node 22 & Node 24, 2026-12-18, run `50383365211`):**
+  - `linux` (Node 22): `format:check`, Bubblewrap install + `bwrap --ro-bind / / true`, `typecheck`, `agent-config --check`, `build`, `api:report --check`, `lint`, `vitest run --project tooling --project legacy`, `coverage:floor` (including `--project e2e` with real `bwrap()` and `bindMountWorktreeRecords.test.ts` `bwrapContainer`), and `release-fork.ts --skip-build --dry-run --smoke-test` all **passed**.
+  - `linux (node 24)`: Bubblewrap install, `build`, `vitest run --project tooling --project legacy`, and `vitest run --project e2e` all **passed**.
+  - `update-dist`: built and pushed orphan `cachemoney/dist` to `origin`. (`macos` on GitHub Actions remained `queued` due to runner pool capacity; macOS `e2e`+`tooling` ran locally below.)
+- **Post-rebase local verification gate on `2a7e14f` (`npx tsx scripts/sync-upstream.ts --check-only`, macOS Node v22.23.2, 2026-12-18):** `format:check` (751 files), `typecheck`, `agent-config --check`, `build`, `api:report --check`, `lint` (ratchets: 3 typecheck, 45 test, 659 lint — none new), `npx vitest run --project e2e --project tooling` (**124 test files passed, 11 skipped (135 total); 1727 tests passed, 143 skipped (1870 total); 0 failed**), and `scripts/release-fork.ts --skip-build --dry-run --smoke-test` (`Smoke test passed.`) all **passed**.
+- **Live GitHub release & install smoke test on `6409b14` (macOS, 2026-12-18):** `npx tsx scripts/release-fork.ts --tag --push --smoke-test` pushed `cachemoney/dist` (`085e0ff`) and tag `v0.20.0-cachemoney.1`; in a fresh throwaway directory, `npm install --no-audit --no-fund "github:cachemoney/sandcastle#v0.20.0-cachemoney.1"` installed 8 packages in 5 s, imported `@ai-hero/sandcastle` (`run`) and `@ai-hero/sandcastle/sandboxes/seatbelt` (`seatbelt`), and `./node_modules/.bin/sandcastle --version` printed `0.20.0-cachemoney.1`.
+- **Post-rebase static/doc checks on `79f155d` / `15be62a` / `06e75f7` (macOS, Node v22.23.2, 2026-12-18):** `npm run format:check`, `npm run typecheck`, `npm run lint`, `npm run api:report -- --check`, `scripts/docs-examples.test.ts` (11/11), `npm run docs:pairs`, and `npm run docs:urls` all pass.
 - **Post-rebase full `npm test` on `79f155d` (macOS, Node v22.23.2, 2026-12-18):** 156 files passed, 11 skipped, 11 failed (178 total); 3405 tests passed, 145 skipped, 22 failed (3572 total); 96.85 s. All 22 failures are in upstream `--project legacy` tests (21 from macOS `/var`→`/private/var` and `/tmp`→`/private/tmp` symlink paths; 1 from a 300 ms `CopyToWorktree.test.ts` timing race). Upstream CI (`.github/workflows/ci.yml`) runs `--project legacy` on `ubuntu-latest` only and `--project e2e` on `macos-latest`.
 - **Post-rebase `seatbelt()` `verify` world on `79f155d` (macOS, 2026-12-18):** World `20261218-193227-8c50` (with canonical `realpathSync` `$TMPDIR`, working around upstream `.sandcastle/verify/ledger.ts:82` comparing git's `/private/var/...` against raw `$TMPDIR`), **LEDGER: CLEAN**. Evidence kept in `/private/var/folders/d9/zh245y6s15793cr_rnq8z93m0000gn/T/sandcastle-verify/20261218-193227-8c50` (`LEDGER-1.md`, `logs/01-sandcastle.log`–`04-tsx.log`, `observed.jsonl`). Covers:
   - Series 4 (`init --template parallel-planner-with-review-opencode --agent opencode --model opencode/big-pickle --sandbox seatbelt --issue-tracker github-issues`, exit 0, 4 roles filled, `GH_REPO=` in `.env.example`, `--agent codex` and `--sandbox docker` exit 1): **VERIFIED**.
   - Series 1 (`createSandbox({ branch: "verify-s1", sandbox: seatbelt() })` on an **absorbed submodule**): `git rev-parse --git-dir` / `--git-common-dir`, read-only protection of module `config`, `hooks/`, worktree `.git`, and superproject `.git/config`, writable worktree commit, clean `close()`, and untouched superproject: **VERIFIED**, no agent.
   - Series 8 (`createSandbox({ branch: "verify-s8", sandbox: seatbelt() })` and `head` strategy on a **host repo** containing `repos/sub`): pinned commit, `git submodule update --init` (`Skipping submodule`), read-only protection of `repos/sub/.git`, module `config`, `hooks/`, and record `gitdir`, commit + pin + rescue branch `sandcastle/submodule/repos-sub/verify-s8`, and `head` strategy protection: **VERIFIED**, no agent.
-- **Publish dry-run on `799447f` (macOS, 2026-12-18):** `npx tsx scripts/publish-fork.ts --dry-run` exited 0 (`Would publish @cachemoney/sandcastle@0.21.0-cachemoney.0 from cachemoney/main 799447f (121 files)`, `Dry run: nothing was published.`), leaving `git status` clean.
 - **Pre-rebase (on `431582a`), per series before each commit** *(recorded)*: `npm run typecheck` clean; `npm run lint` reporting none new; the series' targeted test files green; the six docs checks green in the main checkout.
 - **Pre-rebase full suite on the Series 1 commit** *(recorded)*: 3292 passed, 25 failed in 3 files.
 - **Pre-rebase full suite on the branch head `24a1620`, in the worktree** (2026-12-16, log `/tmp/opencode/sandcastle-full-test-branch.log`): 164 test files passed and 3 failed; 3309 tests passed, 25 failed, 135 skipped; 322 s. It finished after the run that started it had stopped.
@@ -274,7 +281,7 @@ The worktree run's 7 failures in `scripts/docs-examples.test.ts` do not appear i
 
 ### 6.2 What Has Not Been Run
 
-- **Linux `bwrap()`, `--project legacy`, `bwrapContainer` (`tests/bindMountWorktreeRecords.test.ts`), and live OpenCode `verify` on the rebased `0.20.0` tip (`79f155d`/`799447f`):** macOS lacks `bwrap`, `podman`, a running `docker` daemon, and a configured OpenCode provider in `~/.config/opencode/opencode.json`. (Pre-rebase `bwrap()` and live CLIProxy OpenCode runs passed in §6.3 and §6.4.)
+- **Live OpenCode `verify` on the rebased `0.20.0` tip (`6409b14`):** macOS lacks `bwrap` and a configured OpenCode provider in `~/.config/opencode/opencode.json`. (Pre-rebase `bwrap()` and live CLIProxy OpenCode runs passed in §6.3 and §6.4, and post-rebase Linux `bwrap()`, `--project legacy`, and `bwrapContainer` in `tests/bindMountWorktreeRecords.test.ts` all passed in `Fork CI` run `50383365211`.)
 - **Docker and Podman** for series 8 and series 9: `doctor` found `docker info` failing on both machines; the mount and rewrite logic is covered via unit/e2e mount inspection (`tests/submoduleWorktrees.test.ts`) and `bwrapContainer` (`tests/bindMountWorktreeRecords.test.ts` on Linux).
 - **A live run of the new template** against a real repo and the GitHub issue tracker: its preflight, its loop, a merge. Its parts have each run (§6.4 E; the Floorplan route in §7.7 ran its sandbox options with a real model).
 
@@ -327,9 +334,9 @@ What the "before" world shows, each the complement of a passing check: the workt
 
 ## 7. Open Work
 
-### 7.1 Push the Branch: Done
+### 7.1 Push the Branch & Distribution Artifacts: Done
 
-`cachemoney/main` was pushed to `origin` on 2026-12-17, again on 2026-12-18 with series 8, and rebased onto upstream `0.20.0` (`2581ce9`) + updated with `15be62a`, Series 9 (`79f155d`), and the `0.21.0-cachemoney.0` prerelease bump (`799447f`) on 2026-12-18; it tracks `origin/cachemoney/main`. The workspace's submodule pin is updated to `799447f`, and `.gitmodules` names the fork, so a clone of the workspace resolves it.
+`cachemoney/main` was pushed to `origin` on 2026-12-17, again on 2026-12-18 with series 8, rebased onto upstream `0.20.0` (`2581ce9`) + updated with `15be62a` and Series 9 (`79f155d`), and updated with the GitHub distribution, sync, and `Fork CI` commits (`f551b16..6409b14`). It tracks `origin/cachemoney/main`. Orphan branch `cachemoney/dist` (`085e0ff`) and tag `v0.20.0-cachemoney.1` are pushed to `origin`, and the workspace's submodule pin is updated to `6409b14`.
 
 ### 7.2 Series 6: Checks
 
@@ -337,7 +344,7 @@ What the "before" world shows, each the complement of a passing check: the workt
 2. Done 2026-12-17 (pre-rebase): every failure of that run is traced to this machine's Node version, its `/usr/bin/claude`, or load (§6.1). None is the fork's.
 3. Done 2026-12-17 and 2026-12-18 (pre-rebase): three `verify` worlds, verdicts in §6.3 and §6.4.
 4. Done 2026-12-18 (pre-rebase): the claims that needed OpenCode ran with the owner's CLIProxy provider (§6.2).
-5. Done 2026-12-18 (post-`0.20.0` rebase, `79f155d` / `799447f` on macOS Node v22.23.2): static/doc checks, `--project e2e --project tooling` (1711 passed, 143 skipped, 0 failed), `seatbelt()` `verify` world `20261218-193227-8c50` (`CLEAN`), and `scripts/publish-fork.ts --dry-run` all pass (§6.1). Optional follow-up on Linux: run full `npm test` (including `--project legacy` and `bwrapContainer` in `tests/bindMountWorktreeRecords.test.ts`) + live `opencode` × `bwrap` `verify` (§6.2).
+5. Done 2026-12-18 (post-`0.20.0` rebase): `Fork CI` run `50383365211` passed Linux (Node 22 + Node 24, real `bwrap()`, `bwrapContainer` in `tests/bindMountWorktreeRecords.test.ts`, `coverage:floor` 83.36%, `update-dist`), local macOS `npx tsx scripts/sync-upstream.ts --check-only` (`1727 passed, 143 skipped, 0 failed`), `seatbelt()` `verify` world `20261218-193227-8c50` (`CLEAN`), and live `npm install github:cachemoney/sandcastle#v0.20.0-cachemoney.1` (§6.1). Optional follow-up on Linux: live `opencode` × `bwrap` `verify` on the rebased tip (§6.2).
 
 ### 7.3 Series 7: Restore pbs's `main.mts`
 
@@ -408,8 +415,8 @@ Done 2026-12-18 in `79f155d` (§5.8): `src/submoduleWorktreeRecords.ts` + `src/w
 
 ## 8. Out of Scope
 
-- **Final npm publish (ready after `npm login`).** Prerelease `0.21.0-cachemoney.0` is prepared (`799447f`) and rehearsed with `scripts/publish-fork.ts --dry-run`; only `npm login` and `npx tsx scripts/publish-fork.ts` remain for the owner (publishing cannot be undone).
-- **pbs on the fork's package.** Changing its `package.json` and `.sandcastle/` to the fork's release and the new template is a later task (§7.3, option c, would pull it in).
+- **Public npm registry publishing.** The fork distributes internally from GitHub (`cachemoney/dist` and `v<upstreamVersion>-cachemoney.<n>` tags) rather than `@cachemoney/sandcastle` on npm.
+- **pbs on the fork's package.** Changing its `package.json` and `.sandcastle/` to `github:cachemoney/sandcastle#v0.20.0-cachemoney.1` and the new template is a later task (§7.3, option c, would pull it in).
 - **The Windows git overlay** for absorbed submodules.
 - **`CODING_STANDARDS.md` content, personal model IDs and the `GH_REPO` value.** They stay in each host repo.
 - **Upstream PRs.** Nothing here is proposed to `mattpocock/sandcastle`.
@@ -418,8 +425,9 @@ Done 2026-12-18 in `79f155d` (§5.8): `src/submoduleWorktreeRecords.ts` + `src/w
 
 ## 9. Resuming
 
-- **Branch and commits:** `repositories/sandcastle`, `cachemoney/main` (`799447f`), §5.
+- **Branch, dist, and tag:** `repositories/sandcastle`, `cachemoney/main` (`6409b14`), `cachemoney/dist` (`085e0ff`), tag `v0.20.0-cachemoney.1`, §5.
+- **Install in host repos:** `npm install github:cachemoney/sandcastle#v0.20.0-cachemoney.1` (pinned) or `npm install github:cachemoney/sandcastle#cachemoney/dist` (rolling).
 - **Decisions:** ADRs 0025–0029 in `repositories/sandcastle/docs/adr/`, the terms in `repositories/sandcastle/GLOSSARY.md`, and §4.2 here.
 - **Research:** `.tmp/sandcastle-backport/findings.md` (git-ignored), the thread linked above, and upstream's own `docs/agents/*.md`.
-- **Commands, from `repositories/sandcastle`:** `npm run typecheck`, `npm run lint`, `npm test` (Linux) / `npx vitest run --project e2e --project tooling` (macOS), `npx tsx scripts/publish-fork.ts`, and the `verify` skill in `.agents/skills/verify`.
-- **Next:** run `npm login` and `cd repositories/sandcastle && npx tsx scripts/publish-fork.ts` to publish `@cachemoney/sandcastle@0.21.0-cachemoney.0` (and optionally run `tests/bindMountWorktreeRecords.test.ts` / live `opencode` `verify` on Linux); then settle §7.3 (Series 7) and §7.7's root-workspace ADR 0004 decision.
+- **Commands, from `repositories/sandcastle`:** `npx tsx scripts/sync-upstream.ts` (sync + rebase + local verify gate), `npx tsx scripts/release-fork.ts --tag --push --smoke-test` (cut pinned version tag), `npm run typecheck`, `npm run lint`, `npm test` (Linux) / `npx vitest run --project e2e --project tooling` (macOS), and the `verify` skill in `.agents/skills/verify`.
+- **Next:** settle §7.3 (Series 7) and §7.7's root-workspace ADR 0004 decision.
