@@ -1,11 +1,11 @@
 # Sandcastle Fork Backport Specification
 
-**Status:** In progress. Series 1–5 are on `origin/cachemoney/main` (pushed 2026-12-17); series 6 is partly done, series 7–8 are open (§6, §7).  
+**Status:** In progress. Series 1–5 and 8 are on `origin/cachemoney/main` (pushed 2026-12-17 and 2026-12-18); series 6 is done as far as this machine allows, and series 7 is open (§6, §7).  
 **Compiled from:** the T3 Code thread [Backport sandcastle changes to fork](t3-thread://v2/ede5e993-a593-48fd-9427-47a1632c4199/8af851cf-b45d-4b9d-9ad1-039571533606): four grilling rounds and the implementation of series 1–4 on 2026-12-16. The run stopped on a usage limit at 2026-12-17 05:46 UTC, minutes after the fourth series was committed.  
 **Target repository:** `repositories/sandcastle` (`origin`: `cachemoney/sandcastle`, a fork with issues disabled; upstream: `mattpocock/sandcastle`; base `431582a`, version `0.19.0`)  
-**Working branch:** `cachemoney/main`, seven commits on top of `main`. `main` mirrors upstream.  
+**Working branch:** `cachemoney/main`, eleven commits on top of `main`. `main` mirrors upstream.  
 **Source of the changes:** `~/Work/research/misc/repositories/picture-book-studio` (pbs) at `698d62b`, file `.sandcastle/main.mts` (blob `87e2599`, 659 lines), and `~/Work/research/misc/.sandcastle/submodule-worktrees.py`.  
-**Last checked:** 2026-12-17, against git, the fork's source, the full-suite logs, one `verify` world and the thread. A claim marked *(recorded)* comes from the thread's account and was not re-run.
+**Last checked:** 2026-12-18, against git, the fork's source, three more full-suite runs, two `verify` worlds and the thread. A claim marked *(recorded)* comes from the thread's account and was not re-run.
 
 ---
 
@@ -55,8 +55,10 @@ Recorded in the fork's [GLOSSARY.md](../repositories/sandcastle/GLOSSARY.md) in 
 | **fork** | `cachemoney/sandcastle` | "original" |
 | **Host repo** | The git repository on the host that Sandcastle works in: the one holding the config directory, whose active branch is the target branch. | "project", "working copy", "repo" alone when the sandbox's copy could be meant |
 | **Absorbed submodule** | A host repo that is a git submodule of another repository (its superproject) and keeps its history in the superproject's `.git` directory rather than its own. It is a host repo like any other to Sandcastle. | "submodule" on its own (ambiguous between the host repo being one and containing some), "nested repo" |
+| **Pinned commit** | The commit the host repo records for a submodule it contains, at the submodule's path. | "gitlink commit", "submodule SHA" |
+| **Submodule worktree** | A git worktree of a submodule the host repo contains, inside a worktree, on the submodule's pinned commit. It is never a worktree of its own, and the host repo's checkout of the submodule is left as it is. | "submodule checkout" (the host repo has one too), "nested worktree" |
 
-A host repo that _contains_ submodules is a different problem (Series 8) and has no term of its own yet.
+A host repo that _contains_ submodules is series 8, decided in [ADR 0029](../repositories/sandcastle/docs/adr/0029-a-worktree-gets-its-own-checkout-of-every-submodule.md), which added the two terms above.
 
 ---
 
@@ -67,7 +69,7 @@ pbs's changes against stock `0.14.0`, from `.tmp/sandcastle-backport/findings.md
 | # | Change in pbs | Upstream `0.19.0` | Home in the fork | Status |
 |---|---|---|---|---|
 | 1 | Absorbed-submodule shim: `prepareSandcastleHost` creates a temporary linked worktree as `cwd`, fast-forward-only sync, log copy-back, cleanup (about 170 lines) | Not handled | Library, Series 1 | Done, `a9652ca` |
-| 2 | Host repo _has_ submodules: `submodule-worktrees.py` host hook | Not handled | Library feature, Series 8 | Open |
+| 2 | Host repo _has_ submodules: `submodule-worktrees.py` host hook | Not handled | Library feature, Series 8 | Done, `e836b1b` |
 | 3 | `bin/opencode` shim: v1 `export`/`import` → v2 `session export`/`session import` | Done upstream (ADR 0022) | Dropped | — |
 | 4 | Shim: `--standalone` on the in-sandbox `opencode run` | Not done for `run` | Library, Series 2 | Done, `410ed85` |
 | 5 | Mount `~/.config/opencode` plus `XDG_CONFIG_HOME`; read-only mount of mise installs | Not done | `opencode()`'s `config` option, nothing mounted; the mise mount is a documented opt-in. Series 4 | Done, `24a1620` |
@@ -136,9 +138,13 @@ a9652ca  fix: an absorbed submodule is a host repo                 (series 1)
 9ad2e73  chore: publish-fork publishes under the fork's own name    (series 5)
 9e17912  feat: init gives the install hook time, and names the repo for gh (series 3)
 24a1620  feat: an init template for OpenCode in a native sandbox    (series 4)
+6278d22  docs: define pinned commit and submodule worktree in the glossary
+08ad769  docs: record that a worktree gets its own checkout of every submodule
+e836b1b  feat: a worktree gets its own checkout of every submodule    (series 8)
+f67927e  docs: the verify skill's feature map knows the fork's template and sandboxes
 ```
 
-The five code commits (`5694f10..24a1620`) touch 44 files, +2442 and −289.
+The five code commits (`5694f10..24a1620`) touch 44 files, +2442 and −289. Series 8's four (`24a1620..f67927e`) touch 22 files, +1990 and −46.
 
 | Series | Scope | Commit | Status |
 |---|---|---|---|
@@ -147,9 +153,9 @@ The five code commits (`5694f10..24a1620`) touch 44 files, +2442 and −289.
 | 5 | `scripts/publish-fork.ts` | `9ad2e73` | Pushed |
 | 3 | Generic fixes in the stock template and `init` | `9e17912` | Pushed |
 | 4 | New template `parallel-planner-with-review-opencode` | `24a1620` | Pushed |
-| 6 | Checks | — | Partial (§6) |
+| 6 | Checks | — | Done as far as this machine allows (§6) |
 | 7 | Restore pbs's `main.mts` | — | Not started (§7.3) |
-| 8 | Submodules in worktrees | — | Not started (§7.4) |
+| 8 | Submodules in worktrees | `e836b1b` | Pushed (§5.6) |
 
 ### 5.1 Series 1: An Absorbed Submodule Is a Host Repo (`a9652ca`)
 
@@ -200,6 +206,18 @@ The five code commits (`5694f10..24a1620`) touch 44 files, +2442 and −289.
 - **Docs and changeset:** `docs/guide/cli.md` (`--template`), `loops-tasks-and-timeouts.md` (the template table), `kinds-of-sandbox.md` (the mise install mount as a documented opt-in, since the toolchain resolver follows symlinks, not wrapper scripts); `.changeset/opencode-native-planner-template.md` (minor).
 - Nothing in the repo type-checks templates. This one was type-checked against `src/` with a throwaway tsconfig *(recorded)*.
 
+### 5.6 Series 8: A Worktree Gets Its Own Checkout of Every Submodule (`e836b1b`)
+
+- **New `src/submoduleGitDirs.ts`**, the reader for submodules: the gitlinks of a tree (`git ls-tree`, through `hostGit()`), the submodules `.gitmodules` names, the git dir of the submodule at a path (through `gitLayout.ts`, and only when it lies under the host repo's own git dir), the module git dirs under a git dir, and the linked worktrees whose checkout lies inside a given worktree. A symlink is never followed.
+- **New `src/submoduleCheckouts.ts`.** After `WorktreeManager.create()`, for each gitlink: `git worktree add --detach <worktree>/<path> <pinned commit>` from the host repo's own checkout; a reused submodule worktree that is clean goes back to the pinned commit and a dirty one stays; a checkout that is no submodule worktree is replaced only when it holds nothing beyond the pinned commit. Called from the three places that create a worktree (`run()`, `createSandbox()`, `createWorktree()`), and not for an isolated provider, whose git bundle has no submodules.
+- **New `src/submoduleConfig.ts`.** `submodule.<name>.update=none` in the worktree's own `config.worktree`, with `extensions.worktreeConfig` enabled in the host repo's config; and `core.worktree` pointed back at the submodule's main checkout when it names something else.
+- **New `src/submoduleRescue.ts`, `src/submoduleWorktreeRemoval.ts`, `src/submoduleTidy.ts`.** Removal keeps the commits only a submodule worktree held on `sandcastle/submodule/<path>/<worktree>`, keeps the worktree when one has uncommitted changes, and forgets each record once the worktree is gone. At the start of a run (`WorktreeManager.pruneStale()`), records a killed run or a hand-removed worktree left are pruned with the same rescue.
+- **Mounts.** `protectGitMounts.ts` covers every submodule checkout inside the workspace as it does the workspace itself; `gitMountsAtStart.ts` makes the records of other worktrees' submodule worktrees optional.
+- **Tests:** `tests/submoduleWorktrees.test.ts`, 24 tests on a real temporary superproject with a submodule at a nested path, through the public API, with a recording bind-mount provider for the mounts.
+- **Docs and changesets:** ADR 0029; the terms **pinned commit** and **submodule worktree**; an aside in `docs/guide/where-commits-land.md`; `.changeset/submodules-are-checked-out-into-worktrees.md` (minor) and `.changeset/failed-start-keeps-a-dirty-reused-worktree.md` (patch).
+- **Outside the series, because it defeated it:** `createSandbox()` removed a reused worktree with uncommitted changes when the sandbox then failed to start, which is also what would have discarded a checkout the series refuses to replace. It now removes only a clean one, and `createWorktree()`'s `close()` says when it couldn't remove.
+- **The OpenCode template's prompts** say how to land work in a submodule and how to move its checkout, since `git submodule update` fails in a sandbox (§6.4).
+
 ---
 
 ## 6. Verification Record
@@ -211,24 +229,25 @@ The five code commits (`5694f10..24a1620`) touch 44 files, +2442 and −289.
 - **Full suite on the branch head `24a1620`, in the worktree** (2026-12-16, log `/tmp/opencode/sandcastle-full-test-branch.log`): 164 test files passed and 3 failed; 3309 tests passed, 25 failed, 135 skipped; 322 s. It finished after the run that started it had stopped.
 - **`npm run typecheck` and `npm run lint`, in the main checkout** (2026-12-17): both exit 0. The ratchets report none new: 3 typecheck violations, 45 test, 659 lint, all in the baseline.
 - **`npm test`, in the main checkout on the branch head** (2026-12-17, Node v26.14.0, log `/tmp/opencode/sandcastle-full-test-main.log`): exit 1. 164 test files passed and 3 failed, 6 skipped; 3315 tests passed, 19 failed, 135 skipped; 337 s.
+- **Three more full runs with series 8**, the last on the committed tree `f67927e` (2026-12-18, logs `.tmp/sandcastle-series8/full-test*.log`): each 165 test files passed and 3 failed, 3337–3339 tests passed, 19–21 failed, 135 skipped; 356–483 s. `npm run typecheck` exits 0; the ratchets report none new; the five docs checks pass, the coverage check in 1.7 s once the machine is not loaded.
 
-No failure points at a fork commit. The 19 of the last run:
+No failure points at a fork commit. The 19 of the 2026-12-17 run, and the extra one to two of 2026-12-18:
 
 | File | Failures | Cause | Evidence |
 |---|---|---|---|
 | `tests/stdinPipeErrors.test.ts` | 15 | Node 26. The tsx loader prints that `module.register()` is deprecated on stderr, and these tests assert an empty stderr | All 15 pass under Node v22.23.5, a version CI runs (`ci.yml`: 22 and 24) |
 | `tests/bwrap-toolchain.test.ts` | 3 | This machine. A second `claude` sits in `/usr/bin`, which is on the tests' `PATH`, so `init` finds a CLI the sandbox can run and rightly does not warn | The same 3 fail on upstream `main` (`431582a`) on this machine, 2026-12-17 |
-| `tests/bwrap.test.ts` | 1 | Load. "rejects exec with sudo…" timed out at 5000 ms while creating a sandbox | The file passes alone, 12 of 12, that test in 538 ms |
+| `tests/bwrap.test.ts`, `tests/containment.test.ts` | 0–3 | Load. A test timed out at 5000 ms while creating a sandbox (the machine was at a load average of 7) | Each file passes alone on the same tree: 12 of 12; 27 passed, 31 skipped |
 
 The worktree run's 7 failures in `scripts/docs-examples.test.ts` do not appear in the main checkout: they were the worktree's `node_modules` symlink, which put the check's cache outside its `rootDir`.
 
 ### 6.2 What Has Not Been Run
 
-- **Everything that needs a working OpenCode credential** (§6.3): `run()` with `opencode()` in `bwrap()`, which is the proof of series 2; `run()` and `createWorktree()` in an absorbed submodule; the new template's preflight and loop; the config passthrough. OpenCode rejects the key in `repositories/sandcastle/.sandcastle/.env` today. `.sandcastle/setup-verify-keys.sh` is the wizard that writes the file.
 - **The whole suite under a Node version CI runs.** Under Node 22 only the two files above were run.
-- **A live run of the new template** against a real repo and the GitHub issue tracker.
+- **A live run of the new template** against a real repo and the GitHub issue tracker: its preflight, its loop, a merge. Its parts have each run (§6.4 E; the Floorplan route in §7.7 ran its sandbox options with a real model).
+- **Docker and Podman** for series 8: `doctor` finds `docker info` failing on this machine. The mounts are one code path for every bind-mount provider, and the unit tests check the mount list through a recording provider.
 
-Until the first of these runs, series 2 is covered by unit tests with a fake CLI and is UNVERIFIED end to end.
+The OpenCode credential was never the blocker it seemed. The key in `repositories/sandcastle/.sandcastle/.env` is for OpenCode Console, which rejects it (`Reconnect OpenCode Console to continue`, re-measured 2026-12-17). The host's `opencode.json` defines two OpenAI-compatible providers behind the owner's CLIProxy (`zai`, `olc`), taking `CLIPROXY_API_KEY`, and `zai/glm-5.3-flash` and `zai/glm-5.4` answer through it. With that model and key, series 2 and series 4's config passthrough are VERIFIED (§6.4 E).
 
 ### 6.3 The `verify` World of 2026-12-17
 
@@ -240,20 +259,53 @@ World `20261218-034210-fa12`, built from `24a1620`. Ledger: `CLEAN`. Evidence ke
 | Series 4: `init` scaffolds the new template | `sandcastle init --template parallel-planner-with-review-opencode --agent opencode --model opencode/big-pickle --sandbox bwrap --issue-tracker github-issues --create-label false --build-image false --install-template-deps false` | **VERIFIED** | Exit 0. `.sandcastle/main.ts` has four roles on the model and no `{{MODEL}}` left; `.env.example` has the `GH_REPO` entry. `--agent codex` and `--sandbox docker` each exit 1, naming what the template takes. |
 | Series 2: standalone `opencode run` on v2 | `run()` with `opencode("opencode/big-pickle")` and `bwrap()`, head strategy | **UNVERIFIABLE**, credential | `opencode exited with code 1: Reconnect OpenCode Console to continue.` The same call fails the same way without Sandcastle, with and without `--standalone`, on an isolated home. The sandbox side held: `[verify] observed bwrap:3341018 (host toolchain, opencode): env ok`, and the ledger's env section shows only the declared `OPENCODE_API_KEY` reached the sandbox. |
 
+The table's third row was answered on 2026-12-18: with the owner's CLIProxy provider, the same claim is VERIFIED (§6.4 E).
+
+### 6.4 The Two Worlds of 2026-12-18
+
+One claim script (`.tmp/sandcastle-series8/verify-submodules.ts`, git-ignored; 35 checks in five sections), run through the public API with a real `bwrap()` and, in E, a real agent. Each world's project was made a superproject with one submodule at a nested path, `repos/sub`.
+
+| World | Built from | Result | Ledger | Evidence kept |
+|---|---|---|---|---|
+| `20261218-172146-2767` | `f67927e` | **ALL CLAIMS PASS**, 35 of 35 | `CLEAN` | `/tmp/sandcastle-verify/20261218-172146-2767` (`LEDGER-1.md`, `logs/02-tsx.log`, `observed.jsonl`) |
+| `20261218-172308-0ca0` | `24a1620`, the commit before | **18 CLAIMS FAILED** | `LEAK (1)` | `/tmp/sandcastle-verify/20261218-172308-0ca0` |
+
+Verdicts:
+
+- `VERIFIED: (no agent) × bwrap via createSandbox()` and `createWorktree()`: series 8, a host repo that contains submodules (sections A–D).
+- `VERIFIED: opencode × bwrap via run() and Sandbox.run()`, model `zai/glm-5.3-flash`: series 2, standalone `opencode run` on v2, and series 4's config passthrough (section E).
+- The pair for series 8: FAILED in the world from `24a1620`, VERIFIED in the world from `f67927e`.
+
+Observed inside a sandbox of the change's world:
+
+- the submodule worktree is at the pinned commit, and the worktree is clean;
+- `repos/sub/.git`, the submodule git dir's `config`, its `hooks/` and its record's `gitdir` are `Read-only file system`;
+- a commit made in the submodule worktree succeeds, and is in the submodule's git dir at once;
+- `git submodule update --init` in the worktree exits 0 (`Skipping submodule`) and changes nothing;
+- `close()` removes the worktree and leaves no record; the host repo's own checkout is as it was;
+- a commit only a submodule worktree held is kept on `sandcastle/submodule/repos-sub/verify-rescue`;
+- under the head strategy the submodule's pointer, `config` and `hooks` are read-only, git in the submodule works, and moving its checkout from inside it works;
+- a record left by a worktree removed by hand is pruned at the next run, its commit kept on `sandcastle/submodule/repos-sub/sub`, and a `core.worktree` naming a gone directory is pointed back at the checkout;
+- the ledger's env section names only `CLIPROXY_API_KEY` beyond `PWD`, `HOME`, `TMPDIR`, `SHLVL`, `PATH` and OpenCode's own two variables, in all four sandboxes.
+
+What the "before" world shows, each the complement of a passing check: the worktree's `repos/sub` is empty, so `git -C repos/sub rev-parse HEAD` answers with the superproject's `HEAD`; the submodule git dir's `config` and `hooks` are writable from a sandbox, under the worktree and under the head strategy; the agent inside the sandbox reads the superproject's commit where it asked for the submodule's; `createWorktree()` checks nothing out; a stale `core.worktree` stops even `git config` in the checkout. That world's one leak is a worktree the script's probe made dirty: its `touch repos/sub/.git` succeeded there, where the change's world refuses it, and Sandcastle kept the worktree as it should.
+
+**A correction, measured in a world.** `git submodule update` on the checkout fails inside a sandbox once the submodule's `config` is protected: git's `ensure_core_worktree` rewrites that key on every run (`builtin/submodule--helper.c`), and renames a new file over the mount (`Device or resource busy`). The chmod experiment of 2026-12-17 that said otherwise was misled, since a rename replaces an unwritable file. ADR 0029, the user docs and the OpenCode template's prompts record it.
+
 ---
 
 ## 7. Open Work
 
 ### 7.1 Push the Branch: Done
 
-`cachemoney/main` was pushed to `origin` on 2026-12-17 and now tracks `origin/cachemoney/main`. The workspace's submodule pin points at `24a1620` (commit `6f505e5`) and `.gitmodules` names the fork, so a clone of the workspace resolves it.
+`cachemoney/main` was pushed to `origin` on 2026-12-17, and again on 2026-12-18 with series 8 (`24a1620..f67927e`); it tracks `origin/cachemoney/main`. The workspace's submodule pin is updated with series 8, and `.gitmodules` names the fork, so a clone of the workspace resolves it.
 
 ### 7.2 Series 6: Checks
 
 1. Done 2026-12-17: `npm run typecheck`, `npm run lint` and `npm test` in the main checkout (§6.1).
 2. Done 2026-12-17: every failure of that run is traced to this machine's Node version, its `/usr/bin/claude`, or load (§6.1). None is the fork's.
-3. Done as far as the credential allows, 2026-12-17: one world, three claims, verdicts in §6.3.
-4. Open: the claims that need a working OpenCode credential (§6.2). Reconnect the OpenCode Console, or provide a key OpenCode accepts, then make a new world for them.
+3. Done 2026-12-17: one world, three claims, verdicts in §6.3. Done 2026-12-18: two more worlds, §6.4.
+4. Done 2026-12-18: the claims that needed OpenCode ran with the owner's CLIProxy provider (§6.2).
 
 ### 7.3 Series 7: Restore pbs's `main.mts`
 
@@ -273,6 +325,19 @@ Whichever is chosen, the frozen-bind-mount behaviour in the filter's comment is 
 
 ### 7.4 Series 8: Submodules in Worktrees
 
+Done 2026-12-18: `e836b1b`, ADR 0029 and two glossary terms. What was built is in §5.6; what it was measured to do is in §6.4. Where it differs from the rules agreed below:
+
+- The rescue branch is `sandcastle/submodule/<path>/<worktree>`, not `<worktree>-<name>`: two submodules can share a name, not a path.
+- A submodule worktree with uncommitted changes keeps the worktree, where the rule gave it a branch: a branch can't keep uncommitted changes.
+- A checkout that is no submodule worktree is replaced only when it holds nothing beyond the pinned commit: at it, clean, and, when it is a repository of its own, with no ref of its own. The hook replaced any clean checkout of the commit.
+- A removed worktree's submodule records are forgotten only once the worktree itself is gone, so a removal that fails leaves a worktree with working submodules.
+- A submodule's own submodules are left to the agent.
+- On Windows nothing is checked out and no mount is added, as in ADR 0026.
+- The mounts are found from the git dirs (`submoduleGitDirs.ts`), not through `SandboxFactory.resolveGitMounts`: a module git dir already lies inside a mounted `.git`.
+- One change outside the series: `createSandbox()` removed a reused worktree with uncommitted changes when the sandbox then failed to start. It now removes only a clean one.
+
+The rules as they were agreed:
+
 The host repo _has_ submodules. Git keeps each submodule's repository under the parent's `.git/modules/<name>`, and that git dir is shared by every linked worktree, so `git submodule update` in a worktree rewrites the shared module's `core.worktree`. When Sandcastle deletes the worktree, the main checkout's submodule points at a directory that no longer exists. `~/Work/research/misc/.sandcastle/submodule-worktrees.py` is the host hook that works around it today, and `misc` depends on it.
 
 Rules agreed in the grilling rounds:
@@ -289,14 +354,19 @@ It needs its own ADR (ADR 0026 names it as its own decision), a glossary term if
 
 ### 7.5 Housekeeping
 
-- Remove the verification worktree `.tmp/sandcastle-backport/wt-series1` (`git -C repositories/sandcastle worktree remove .tmp/sandcastle-backport/wt-series1` run from the workspace root, after checking it is still clean). It is detached at `24a1620` and shares `node_modules` with the main checkout through a symlink.
+- Done 2026-12-18: the verification worktree `.tmp/sandcastle-backport/wt-series1` was removed after it was checked clean. It served once more as the checkout for the "before" world (§6.4).
 - `.tmp/sandcastle-backport/` also holds `findings.md`, the extracted `pbs-main.fullest.mts`, and three diffs; keep them until series 7 is settled.
 - `/tmp/opencode/sandcastle-full-test-*.log` are the four full-suite logs; the `sc-*.log` files beside them are the single-file runs and the verify runs of 2026-12-17.
 
 ### 7.6 Follow-Ups in the Fork
 
-- **The verify skill's feature map does not know the new template.** `.agents/skills/verify/features/init.md` lists the `--template` and `--sandbox` values without `parallel-planner-with-review-opencode`, `bwrap` and `seatbelt`. Add them on `cachemoney/main`.
-- **The key file now exists.** `repositories/sandcastle/.sandcastle/.env` holds `OPENCODE_API_KEY` (git-ignored, mode 600), which OpenCode rejects at the time of writing.
+- Done 2026-12-18, `f67927e`: the verify skill's feature map lists `parallel-planner-with-review-opencode` and the native sandbox providers.
+- **The key file exists but is for OpenCode Console.** `repositories/sandcastle/.sandcastle/.env` holds `OPENCODE_API_KEY` (git-ignored, mode 600), which OpenCode Console rejects. The owner's CLIProxy key is `CLIPROXY_API_KEY` in the environment; it is not in that file, so `doctor` still reports the `zai` and `olc` providers' key as missing. Adding the line `CLIPROXY_API_KEY=` there would let `doctor` and the harness's own scripts use them.
+
+### 7.7 The Fork in This Workspace
+
+- **From inside Floorplan: set up 2026-12-18.** `repositories/floorplan/.sandcastle/` holds the OpenCode template, with `GH_REPO=cachemoney/agent-workspace` since Floorplan has issues disabled. The issues are #27–#33, labelled `Sandcastle`; #26 is the spec and #34 changes the workspace itself. Floorplan keeps no dependency: `.sandcastle/setup.sh` installs what `main.mts` imports under `node_modules/`, which Floorplan ignores, with no lockfile, from the fork's checkout until a release exists. `npm run sandcastle` starts it. Commit `7d80ce8` on Floorplan `main`, not pushed. Its plumbing ran for real, outside a world: a bwrap sandbox on Floorplan as the host repo (it is an absorbed submodule), `gh` listing the workspace's nine issues inside it, Floorplan's tests passing inside it, and `zai/glm-5.3-flash` answering through `Sandbox.run()`. That is series 1's agent path too.
+- **From the workspace root: not set up.** Sandcastle's package must be resolvable from the root, and [ADR 0004](./adr/0004-separate-skills-catalog-repository-from-meta-workspace.md) keeps the meta-workspace root clean of node modules. A root `package.json` was made and removed again on 2026-12-18 for that reason. **Decision needed:** amend ADR 0004 for one development install at the root, or run from the submodules only.
 
 ---
 
@@ -316,4 +386,4 @@ It needs its own ADR (ADR 0026 names it as its own decision), a glossary term if
 - **Decisions:** ADRs 0025–0028 in `repositories/sandcastle/docs/adr/`, the terms in `repositories/sandcastle/GLOSSARY.md`, and §4.2 here.
 - **Research:** `.tmp/sandcastle-backport/findings.md` (git-ignored), the thread linked above, and upstream's own `docs/agents/*.md`.
 - **Commands, from `repositories/sandcastle`:** `npm run typecheck`, `npm run lint`, `npm test` (about five and a half minutes for the full suite on this machine), and the `verify` skill in `.agents/skills/verify`.
-- **Next:** §7.2, step 4, once a working OpenCode credential exists. Series 7 waits on a decision; series 8 can start now.
+- **Next:** the decision of §7.3 for series 7, and that of §7.7 for the root route. A first release (§8) would let the Floorplan route drop its `file:` install of the fork.
