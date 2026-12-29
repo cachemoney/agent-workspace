@@ -10,3 +10,6 @@
 [submodule "repositories/floorplan"]
 	path = repositories/floorplan
 	url = git@github.com:cachemoney/floorplan.git
+[submodule "repositories/machinist"]
+	path = repositories/machinist
+	url = git@github.com:cachemoney/machinist.git
